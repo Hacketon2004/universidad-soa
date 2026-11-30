@@ -6,13 +6,19 @@ import {
   UserCheck,
   UserX,
   Search,
-  RefreshCw,
   Users,
   X,
+  Eye,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  FilterX,
 } from "lucide-react";
 
 import {
-  obtenerUsuarios,
+  obtenerUsuariosPaginados,
   crearUsuario,
   editarUsuario,
   cambiarEstadoUsuario,
@@ -25,6 +31,22 @@ import "./GestionUsuarios.css";
 export default function GestionUsuarios({ token }) {
   const [usuarios, setUsuarios] = useState([]);
   const [busqueda, setBusqueda] = useState("");
+  const [busquedaAplicada, setBusquedaAplicada] = useState("");
+  const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
+  const [sugerencias, setSugerencias] = useState([]);
+  const [filtroRol, setFiltroRol] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [pagina, setPagina] = useState(0);
+  const [tamanio, setTamanio] = useState(5);
+  const [ordenarPor, setOrdenarPor] = useState("nombre");
+  const [direccion, setDireccion] = useState("asc");
+  const [totalElementos, setTotalElementos] = useState(0);
+  const [totalPaginas, setTotalPaginas] = useState(0);
+  const [resumen, setResumen] = useState({
+    totalUsuarios: 0,
+    totalActivos: 0,
+    totalInactivos: 0,
+  });
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -33,30 +55,195 @@ export default function GestionUsuarios({ token }) {
   const [usuarioSeleccionado, setUsuarioSeleccionado] = useState(null);
   const [nuevaPassword, setNuevaPassword] = useState("");
 
-  const cargarUsuarios = useCallback(async () => {
-    setCargando(true);
-    setError("");
+  useEffect(() => {
+    const temporizador = setTimeout(() => {
+      setPagina(0);
+      setBusquedaAplicada(busqueda.trim());
+    }, 300);
 
-    try {
-      const datos = await obtenerUsuarios(token);
-      setUsuarios(datos);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setCargando(false);
-    }
-  }, [token]);
+    return () => clearTimeout(temporizador);
+  }, [busqueda]);
+
+  const cargarUsuarios = useCallback(
+    async (signal) => {
+      setCargando(true);
+      setError("");
+
+      try {
+        const datos = await obtenerUsuariosPaginados(
+          token,
+          {
+            pagina,
+            tamanio,
+            busqueda: busquedaAplicada,
+            rol: filtroRol,
+            estado: filtroEstado,
+            ordenarPor,
+            direccion,
+          },
+          signal,
+        );
+
+        if (signal?.aborted) return;
+
+        setUsuarios(datos.contenido);
+        setTotalElementos(datos.totalElementos);
+        setTotalPaginas(datos.totalPaginas);
+        setPagina(datos.paginaActual);
+
+        setResumen({
+          totalUsuarios: datos.totalUsuarios,
+          totalActivos: datos.totalActivos,
+          totalInactivos: datos.totalInactivos,
+        });
+      } catch (err) {
+        if (!signal?.aborted && err.name !== "AbortError") {
+          setError(err.message);
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setCargando(false);
+        }
+      }
+    },
+    [
+      token,
+      pagina,
+      tamanio,
+      busquedaAplicada,
+      filtroRol,
+      filtroEstado,
+      ordenarPor,
+      direccion,
+    ],
+  );
 
   useEffect(() => {
-    cargarUsuarios();
+    const controlador = new AbortController();
+
+    cargarUsuarios(controlador.signal);
+
+    return () => controlador.abort();
   }, [cargarUsuarios]);
 
-  const usuariosFiltrados = usuarios.filter((usuario) => {
-    const texto =
-      `${usuario.nombre} ${usuario.correo} ${usuario.rol}`.toLowerCase();
+  const usuariosFiltrados = usuarios;
 
-    return texto.includes(busqueda.toLowerCase());
-  });
+  function limpiarFiltros() {
+    setBusqueda("");
+    setBusquedaAplicada("");
+    setFiltroRol("");
+    setFiltroEstado("");
+    setOrdenarPor("nombre");
+    setDireccion("asc");
+    setPagina(0);
+    setMostrarSugerencias(false);
+    setSugerencias([]);
+  }
+
+  function cambiarOrden(campo) {
+    setPagina(0);
+
+    if (ordenarPor === campo) {
+      setDireccion((anterior) => (anterior === "asc" ? "desc" : "asc"));
+    } else {
+      setOrdenarPor(campo);
+      setDireccion("asc");
+    }
+  }
+
+  function iconoOrden(campo) {
+    if (ordenarPor !== campo) {
+      return <ArrowUpDown size={14} />;
+    }
+
+    return direccion === "asc" ? (
+      <ArrowUp size={14} />
+    ) : (
+      <ArrowDown size={14} />
+    );
+  }
+
+  useEffect(() => {
+    const texto = busqueda.trim();
+
+    if (texto.length < 2 || !mostrarSugerencias) {
+      setSugerencias([]);
+      return;
+    }
+
+    const controlador = new AbortController();
+
+    const temporizador = setTimeout(async () => {
+      try {
+        const datos = await obtenerUsuariosPaginados(
+          token,
+          {
+            pagina: 0,
+            tamanio: 5,
+            busqueda: texto,
+            rol: filtroRol,
+            estado: filtroEstado,
+            ordenarPor: "nombre",
+            direccion: "asc",
+          },
+          controlador.signal,
+        );
+
+        if (!controlador.signal.aborted) {
+          setSugerencias(datos.contenido);
+        }
+      } catch (err) {
+        if (!controlador.signal.aborted) {
+          setSugerencias([]);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(temporizador);
+      controlador.abort();
+    };
+  }, [busqueda, token, filtroRol, filtroEstado, mostrarSugerencias]);
+
+  function seleccionarSugerencia(usuario) {
+    setBusqueda(usuario.nombre);
+    setBusquedaAplicada(usuario.nombre);
+    setPagina(0);
+    setMostrarSugerencias(false);
+    setSugerencias([]);
+  }
+
+  function formatearFecha(fecha) {
+    if (!fecha) return "Sin registro histórico";
+
+    const valor = new Date(fecha);
+
+    if (Number.isNaN(valor.getTime())) {
+      return "Fecha no disponible";
+    }
+
+    return new Intl.DateTimeFormat("es-PE", {
+      dateStyle: "medium",
+      timeStyle: "medium",
+      timeZone: "America/Lima",
+    }).format(valor);
+  }
+
+  function formatearResponsable(responsable) {
+    if (!responsable) return "Sin registro histórico";
+
+    if (responsable === "SISTEMA") {
+      return "Sistema";
+    }
+
+    if (responsable === "AUTORREGISTRO") {
+      return "Registro propio del usuario";
+    }
+
+    const usuario = usuarios.find((u) => u.id === responsable);
+
+    return usuario ? usuario.nombre : `ID: ${responsable}`;
+  }
 
   function abrirModal(tipo, usuario = null) {
     setModal(tipo);
@@ -143,6 +330,7 @@ export default function GestionUsuarios({ token }) {
       setNuevaPassword("");
       setModal(null);
       setUsuarioSeleccionado(null);
+      await cargarUsuarios();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -169,42 +357,178 @@ export default function GestionUsuarios({ token }) {
       </div>
 
       <div className="usuarios-resumen">
-        <div>
-          <Users size={23} />
-          <span>Total de usuarios</span>
-          <strong>{usuarios.length}</strong>
-        </div>
-        <div>
-          <UserCheck size={23} />
-          <span>Activos</span>
-          <strong>{usuarios.filter((u) => u.activo).length}</strong>
-        </div>
-        <div>
-          <UserX size={23} />
-          <span>Inactivos</span>
-          <strong>{usuarios.filter((u) => !u.activo).length}</strong>
-        </div>
+        {[
+          {
+            titulo: "Total de usuarios",
+            valor: resumen.totalUsuarios,
+            Icono: Users,
+            tipo: "total",
+          },
+          {
+            titulo: "Usuarios activos",
+            valor: resumen.totalActivos,
+            Icono: UserCheck,
+            tipo: "activos",
+          },
+          {
+            titulo: "Usuarios inactivos",
+            valor: resumen.totalInactivos,
+            Icono: UserX,
+            tipo: "inactivos",
+          },
+        ].map(({ titulo, valor, Icono, tipo }) => (
+          <div key={tipo} className={`usuarios-tarjeta ${tipo}`}>
+            <div className="usuarios-tarjeta-datos">
+              <span>{titulo}</span>
+              <strong>{valor}</strong>
+            </div>
+            <div className="usuarios-tarjeta-icono">
+              <Icono size={24} />
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="usuarios-panel">
+        <div className="usuarios-panel-cabecera">
+          <div>
+            <h2>Usuarios registrados</h2>
+            <p>Consulta y administra las cuentas del sistema.</p>
+          </div>
+          <span>{totalElementos} registros</span>
+        </div>
         <div className="usuarios-herramientas">
-          <div className="usuarios-busqueda">
-            <Search size={19} />
-            <input
-              type="search"
-              placeholder="Buscar por nombre, correo o rol..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
+          <div className="usuarios-autocompletado">
+            <label htmlFor="usuarios-buscar">Buscar usuario</label>
+            <div className="usuarios-busqueda">
+              <Search size={19} />
+
+              <input
+                id="usuarios-buscar"
+                type="search"
+                placeholder="Buscar por nombre, correo o rol..."
+                value={busqueda}
+                autoComplete="off"
+                onFocus={() => setMostrarSugerencias(true)}
+                onBlur={(e) => {
+                  if (
+                    !e.currentTarget.parentElement.parentElement.contains(
+                      e.relatedTarget,
+                    )
+                  ) {
+                    setMostrarSugerencias(false);
+                  }
+                }}
+                onChange={(e) => {
+                  setBusqueda(e.target.value);
+                  setSugerencias([]);
+                  setMostrarSugerencias(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setMostrarSugerencias(false);
+                  }
+                }}
+              />
+            </div>
+
+            {mostrarSugerencias &&
+              busqueda.trim().length >= 2 &&
+              sugerencias.length > 0 && (
+                <div className="usuarios-sugerencias">
+                  <span className="usuarios-sugerencias-titulo">
+                    Usuarios encontrados
+                  </span>
+
+                  {sugerencias.map((usuario) => (
+                    <button
+                      type="button"
+                      key={usuario.id}
+                      className="usuarios-sugerencia"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => seleccionarSugerencia(usuario)}
+                      onBlur={(e) => {
+                        if (
+                          !e.currentTarget.parentElement.parentElement.contains(
+                            e.relatedTarget,
+                          )
+                        ) {
+                          setMostrarSugerencias(false);
+                        }
+                      }}
+                    >
+                      <Users size={18} />
+
+                      <div>
+                        <strong>{usuario.nombre}</strong>
+                        <small>{usuario.correo}</small>
+                      </div>
+
+                      <span
+                        className={`usuarios-rol rol-${usuario.rol.toLowerCase()}`}
+                      >
+                        {usuario.rol}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+          </div>
+
+          <div className="usuarios-campo-filtro">
+            <label htmlFor="usuarios-filtro-rol">Rol institucional</label>
+            <select
+              id="usuarios-filtro-rol"
+              className="usuarios-filtro"
+              aria-label="Filtrar por rol"
+              value={filtroRol}
+              onChange={(e) => {
+                setFiltroRol(e.target.value);
+                setPagina(0);
+              }}
+            >
+              <option value="">Todos los roles</option>
+              <option value="ADMINISTRADOR">Administrador</option>
+              <option value="SECRETARIA">Secretaría</option>
+              <option value="DOCENTE">Docente</option>
+              <option value="ESTUDIANTE">Estudiante</option>
+            </select>
+          </div>
+
+          <div className="usuarios-campo-filtro">
+            <label htmlFor="usuarios-filtro-estado">Estado</label>
+            <select
+              id="usuarios-filtro-estado"
+              className="usuarios-filtro"
+              aria-label="Filtrar por estado"
+              value={filtroEstado}
+              onChange={(e) => {
+                setFiltroEstado(e.target.value);
+                setPagina(0);
+              }}
+            >
+              <option value="">Todos los estados</option>
+              <option value="activo">Activos</option>
+              <option value="inactivo">Inactivos</option>
+            </select>
           </div>
 
           <button
+            type="button"
             className="usuarios-boton-secundario"
-            onClick={cargarUsuarios}
-            disabled={cargando}
+            onClick={limpiarFiltros}
+            title="Restablecer los filtros de búsqueda"
+            disabled={
+              !busqueda &&
+              !busquedaAplicada &&
+              !filtroRol &&
+              !filtroEstado &&
+              ordenarPor === "nombre" &&
+              direccion === "asc"
+            }
           >
-            <RefreshCw size={18} />
-            Actualizar
+            <FilterX size={18} />
+            Limpiar filtros
           </button>
         </div>
 
@@ -227,10 +551,32 @@ export default function GestionUsuarios({ token }) {
             <table className="usuarios-tabla">
               <thead>
                 <tr>
-                  <th>Nombre</th>
-                  <th>Correo</th>
-                  <th>Rol</th>
-                  <th>Estado</th>
+                  {[
+                    ["nombre", "Nombre"],
+                    ["correo", "Correo"],
+                    ["rol", "Rol"],
+                    ["activo", "Estado"],
+                  ].map(([campo, etiqueta]) => (
+                    <th
+                      key={campo}
+                      aria-sort={
+                        ordenarPor === campo
+                          ? direccion === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        className="usuarios-orden"
+                        onClick={() => cambiarOrden(campo)}
+                      >
+                        {etiqueta}
+                        {iconoOrden(campo)}
+                      </button>
+                    </th>
+                  ))}
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -238,10 +584,30 @@ export default function GestionUsuarios({ token }) {
               <tbody>
                 {usuariosFiltrados.map((usuario) => (
                   <tr key={usuario.id}>
-                    <td>{usuario.nombre}</td>
-                    <td>{usuario.correo}</td>
                     <td>
-                      <span className="usuarios-rol">{usuario.rol}</span>
+                      <div className="usuarios-identidad">
+                        <span
+                          aria-hidden="true"
+                          className={`usuarios-avatar rol-${usuario.rol.toLowerCase()}`}
+                        >
+                          {usuario.nombre
+                            .trim()
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((parte) => parte[0])
+                            .join("")
+                            .toUpperCase()}
+                        </span>
+                        <strong>{usuario.nombre}</strong>
+                      </div>
+                    </td>
+                    <td className="usuarios-correo">{usuario.correo}</td>
+                    <td>
+                      <span
+                        className={`usuarios-rol rol-${usuario.rol.toLowerCase()}`}
+                      >
+                        {usuario.rol}
+                      </span>
                     </td>
                     <td>
                       <span
@@ -257,6 +623,16 @@ export default function GestionUsuarios({ token }) {
                     <td>
                       <div className="usuarios-acciones">
                         <button
+                          title="Ver detalle del usuario"
+                          aria-label="Ver detalle del usuario"
+                          onClick={() => abrirModal("detalle", usuario)}
+                          disabled={guardando}
+                        >
+                          <Eye size={17} />
+                        </button>
+
+                        <button
+                          aria-label="Editar usuario"
                           title="Editar usuario"
                           onClick={() => abrirModal("editar", usuario)}
                           disabled={guardando}
@@ -265,6 +641,12 @@ export default function GestionUsuarios({ token }) {
                         </button>
 
                         <button
+                          className={
+                            usuario.activo
+                              ? "accion-desactivar"
+                              : "accion-activar"
+                          }
+                          aria-label={usuario.activo ? "Desactivar" : "Activar"}
                           title={usuario.activo ? "Desactivar" : "Activar"}
                           onClick={() => cambiarEstado(usuario)}
                           disabled={guardando}
@@ -277,6 +659,7 @@ export default function GestionUsuarios({ token }) {
                         </button>
 
                         <button
+                          aria-label="Restablecer contraseña"
                           title="Restablecer contraseña"
                           onClick={() => abrirModal("password", usuario)}
                           disabled={guardando}
@@ -290,6 +673,57 @@ export default function GestionUsuarios({ token }) {
               </tbody>
             </table>
 
+            <div className="usuarios-paginacion">
+              <span>
+                Mostrando {totalElementos === 0 ? 0 : pagina * tamanio + 1}
+                {" - "}
+                {Math.min((pagina + 1) * tamanio, totalElementos)}
+                {" de "}
+                {totalElementos} usuarios
+              </span>
+
+              <div className="usuarios-paginacion-controles">
+                <select
+                  className="usuarios-filtro"
+                  aria-label="Usuarios por página"
+                  value={tamanio}
+                  onChange={(e) => {
+                    setTamanio(Number(e.target.value));
+                    setPagina(0);
+                  }}
+                >
+                  <option value={2}>2 por página</option>
+                  <option value={5}>5 por página</option>
+                  <option value={10}>10 por página</option>
+                  <option value={20}>20 por página</option>
+                </select>
+
+                <button
+                  className="usuarios-boton-secundario"
+                  aria-label="Página anterior"
+                  disabled={pagina === 0 || cargando}
+                  onClick={() => setPagina((p) => p - 1)}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+
+                <span className="usuarios-pagina-actual">
+                  {totalPaginas === 0 ? 0 : pagina + 1}
+                  {" / "}
+                  {totalPaginas}
+                </span>
+
+                <button
+                  className="usuarios-boton-secundario"
+                  aria-label="Página siguiente"
+                  disabled={pagina + 1 >= totalPaginas || cargando}
+                  onClick={() => setPagina((p) => p + 1)}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+
             {usuariosFiltrados.length === 0 && (
               <p className="usuarios-vacio">No se encontraron usuarios.</p>
             )}
@@ -300,13 +734,15 @@ export default function GestionUsuarios({ token }) {
       {modal && (
         <div className="usuarios-modal-fondo">
           <div
-            className="usuarios-modal"
+            className={`usuarios-modal ${modal === "detalle" ? "usuarios-modal-detalle" : ""}`}
             role="dialog"
             aria-modal="true"
             aria-label={
-              modal === "password"
-                ? "Restablecer contraseña"
-                : "Formulario de usuario"
+              modal === "detalle"
+                ? "Detalle del usuario"
+                : modal === "password"
+                  ? "Restablecer contraseña"
+                  : "Formulario de usuario"
             }
           >
             <button
@@ -318,7 +754,76 @@ export default function GestionUsuarios({ token }) {
               <X size={20} />
             </button>
 
-            {modal === "password" ? (
+            {modal === "detalle" ? (
+              <div className="usuarios-detalle">
+                <h3>Detalle del usuario</h3>
+                <p>Información de la cuenta y trazabilidad.</p>
+
+                <h4>Información general</h4>
+
+                <div className="usuarios-detalle-grid">
+                  <div>
+                    <span>Nombre completo</span>
+                    <strong>{usuarioSeleccionado?.nombre}</strong>
+                  </div>
+
+                  <div>
+                    <span>Correo electrónico</span>
+                    <strong>{usuarioSeleccionado?.correo}</strong>
+                  </div>
+
+                  <div>
+                    <span>Rol asignado</span>
+                    <strong>{usuarioSeleccionado?.rol}</strong>
+                  </div>
+
+                  <div>
+                    <span>Estado</span>
+                    <strong>
+                      {usuarioSeleccionado?.activo ? "Activo" : "Inactivo"}
+                    </strong>
+                  </div>
+                </div>
+
+                <h4>Información de auditoría</h4>
+
+                <div className="usuarios-detalle-grid">
+                  <div>
+                    <span>Fecha de creación</span>
+                    <strong>
+                      {formatearFecha(usuarioSeleccionado?.fechaCreacion)}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Creado por</span>
+                    <strong>
+                      {formatearResponsable(usuarioSeleccionado?.creadoPor)}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Última modificación</span>
+                    <strong>
+                      {formatearFecha(usuarioSeleccionado?.fechaModificacion)}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Modificado por</span>
+                    <strong>
+                      {formatearResponsable(usuarioSeleccionado?.modificadoPor)}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="usuarios-formulario-acciones">
+                  <button type="button" onClick={cerrarModal}>
+                    Cerrar
+                  </button>
+                </div>
+              </div>
+            ) : modal === "password" ? (
               <form onSubmit={guardarPassword} className="usuarios-formulario">
                 <h3>Restablecer contraseña</h3>
                 <p>{usuarioSeleccionado?.nombre}</p>
