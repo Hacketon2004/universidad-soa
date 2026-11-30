@@ -1,4 +1,3 @@
-
 const API_URL = "/api";
 
 // ===============================
@@ -46,6 +45,52 @@ export async function obtenerUsuarios(token) {
   return await respuesta.json();
 }
 
+export async function obtenerUsuariosPaginados(
+  token,
+  {
+    pagina = 0,
+    tamanio = 5,
+    busqueda = "",
+    rol = "",
+    estado = "",
+    ordenarPor = "nombre",
+    direccion = "asc",
+  } = {},
+  signal,
+) {
+  const parametros = new URLSearchParams({
+    pagina: String(pagina),
+    tamanio: String(tamanio),
+    busqueda,
+    rol,
+    estado,
+    ordenarPor,
+    direccion,
+  });
+
+  const respuesta = await fetch(`${API_URL}/usuarios/paginados?${parametros}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    signal,
+  });
+
+  if (!respuesta.ok) {
+    if (respuesta.status === 401) {
+      throw new Error("Tu sesión expiró. Vuelve a iniciar sesión.");
+    }
+
+    if (respuesta.status === 403) {
+      throw new Error("No tienes permisos para consultar los usuarios.");
+    }
+
+    throw new Error("No se pudo obtener la lista de usuarios.");
+  }
+
+  return await respuesta.json();
+}
+
 async function solicitudAdministrativa(ruta, metodo, token, datos) {
   const respuesta = await fetch(`/api/usuarios${ruta}`, {
     method: metodo,
@@ -61,7 +106,7 @@ async function solicitudAdministrativa(ruta, metodo, token, datos) {
   if (!respuesta.ok) {
     throw new Error(
       resultado.mensaje ||
-        `No se pudo completar la operacion (${respuesta.status})`
+        `No se pudo completar la operacion (${respuesta.status})`,
     );
   }
 
@@ -77,7 +122,7 @@ export function editarUsuario(token, id, datos) {
     `/${encodeURIComponent(id)}`,
     "PUT",
     token,
-    datos
+    datos,
   );
 }
 
@@ -86,7 +131,7 @@ export function cambiarEstadoUsuario(token, id, activo) {
     `/${encodeURIComponent(id)}/estado`,
     "PATCH",
     token,
-    { activo }
+    { activo },
   );
 }
 
@@ -95,7 +140,7 @@ export function restablecerPasswordUsuario(token, id, nuevaPassword) {
     `/${encodeURIComponent(id)}/password`,
     "PATCH",
     token,
-    { nuevaPassword }
+    { nuevaPassword },
   );
 }
 
@@ -120,7 +165,8 @@ async function solicitudEstudiantes(ruta, metodo, token, datos) {
       ? ": " + Object.values(resultado.errores).join(", ")
       : "";
     throw new Error(
-      (resultado.mensaje || `Error en estudiantes: ${respuesta.status}`) + detalle
+      (resultado.mensaje || `Error en estudiantes: ${respuesta.status}`) +
+        detalle,
     );
   }
 
@@ -140,7 +186,7 @@ export function editarEstudiante(token, id, datos) {
     `/${encodeURIComponent(id)}`,
     "PUT",
     token,
-    datos
+    datos,
   );
 }
 
@@ -149,7 +195,7 @@ export function cambiarEstadoEstudiante(token, id, activo) {
     `/${encodeURIComponent(id)}/estado`,
     "PATCH",
     token,
-    { activo }
+    { activo },
   );
 }
 
@@ -180,7 +226,7 @@ async function solicitudMatricula(ruta, metodo, token, datos) {
 
     throw new Error(
       resultado.mensaje ||
-        `No se pudo completar la operacion (${respuesta.status})`
+        `No se pudo completar la operacion (${respuesta.status})`,
     );
   }
 
@@ -191,7 +237,7 @@ export function obtenerMatriculasPorEstudiante(token, estudianteId) {
   return solicitudMatricula(
     `/estudiante/${encodeURIComponent(estudianteId)}`,
     "GET",
-    token
+    token,
   );
 }
 
@@ -208,11 +254,7 @@ export function registrarMatricula(token, datos) {
 }
 
 export function anularMatricula(token, id) {
-  return solicitudMatricula(
-    `/${encodeURIComponent(id)}/anular`,
-    "PUT",
-    token
-  );
+  return solicitudMatricula(`/${encodeURIComponent(id)}/anular`, "PUT", token);
 }
 
 // ===============================
@@ -243,7 +285,7 @@ async function solicitudCursos(ruta, metodo, token, datos) {
     throw new Error(
       resultado.message ||
         resultado.mensaje ||
-        `No se pudo completar la operacion (${respuesta.status})`
+        `No se pudo completar la operacion (${respuesta.status})`,
     );
   }
 
@@ -263,7 +305,11 @@ export function obtenerCursosPorCiclo(token, ciclo) {
 }
 
 export function obtenerCursosPorDocente(token, docenteId) {
-  return solicitudCursos(`/docente/${encodeURIComponent(docenteId)}`, "GET", token);
+  return solicitudCursos(
+    `/docente/${encodeURIComponent(docenteId)}`,
+    "GET",
+    token,
+  );
 }
 
 export function consultarCursosDisponibles(token, datos) {
@@ -279,14 +325,23 @@ export function editarCurso(token, id, datos) {
 }
 
 export function asignarDocenteCurso(token, id, datos) {
-  return solicitudCursos(`/${encodeURIComponent(id)}/docente`, "PUT", token, datos);
+  return solicitudCursos(
+    `/${encodeURIComponent(id)}/docente`,
+    "PUT",
+    token,
+    datos,
+  );
 }
 
 export function cancelarCurso(token, id, datos) {
-  return solicitudCursos(`/${encodeURIComponent(id)}/cancelar`, "POST", token, datos);
+  return solicitudCursos(
+    `/${encodeURIComponent(id)}/cancelar`,
+    "POST",
+    token,
+    datos,
+  );
 }
 
 export function darDeBajaCurso(token, id) {
   return solicitudCursos(`/${encodeURIComponent(id)}`, "DELETE", token);
 }
-
