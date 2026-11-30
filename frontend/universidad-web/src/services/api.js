@@ -45,6 +45,178 @@ export async function obtenerUsuarios(token) {
   return await respuesta.json();
 }
 
+/* ==========================================
+   COMPATIBILIDAD CON BACKEND ANTERIOR
+   ========================================== */
+
+let backendPaginadoDisponible = null;
+
+async function obtenerUsuariosCompatibles(
+  token,
+  {
+    pagina = 0,
+    tamanio = 5,
+    busqueda = "",
+    rol = "",
+    estado = "",
+    ordenarPor = "nombre",
+    direccion = "asc",
+  } = {},
+  signal,
+) {
+  const respuesta = await fetch(`${API_URL}/usuarios`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    signal,
+  });
+
+  if (respuesta.status === 401) {
+    throw new Error("Tu sesión expiró. Vuelve a iniciar sesión.");
+  }
+
+  if (respuesta.status === 403) {
+    throw new Error("No tienes permisos para consultar los usuarios.");
+  }
+
+  if (!respuesta.ok) {
+    throw new Error("No se pudo obtener la lista de usuarios.");
+  }
+
+  const usuarios = await respuesta.json();
+
+  if (!Array.isArray(usuarios)) {
+    throw new Error("El servidor devolvió un formato de usuarios no válido.");
+  }
+
+  // Normalizar los parámetros de paginación.
+  pagina = Math.max(0, Math.trunc(Number(pagina) || 0));
+  tamanio = Math.max(1, Math.min(Math.trunc(Number(tamanio) || 5), 100));
+
+  // Estadísticas generales, independientes de los filtros.
+  const totalUsuarios = usuarios.length;
+
+  const totalInactivos = usuarios.filter(
+    (usuario) => usuario.activo === false,
+  ).length;
+
+  const totalActivos = totalUsuarios - totalInactivos;
+
+  const texto = busqueda.trim().toLowerCase();
+
+  const rolesValidos = ["ADMINISTRADOR", "SECRETARIA", "DOCENTE", "ESTUDIANTE"];
+
+  // Búsqueda incremental y filtros dinámicos.
+  const filtrados = usuarios.filter((usuario) => {
+    const coincideBusqueda =
+      !texto ||
+      [usuario.nombre, usuario.correo, usuario.rol].some((valor) =>
+        String(valor ?? "")
+          .toLowerCase()
+          .includes(texto),
+      );
+
+    const coincideRol = !rolesValidos.includes(rol) || usuario.rol === rol;
+
+    const estadoNormalizado = estado.toLowerCase();
+
+    const coincideEstado =
+      estadoNormalizado === "activo"
+        ? usuario.activo !== false
+        : estadoNormalizado === "inactivo"
+          ? usuario.activo === false
+          : true;
+
+    return coincideBusqueda && coincideRol && coincideEstado;
+  });
+
+  // Ordenamiento ascendente y descendente.
+  const camposPermitidos = [
+    "nombre",
+    "correo",
+    "rol",
+    "activo",
+    "fechaCreacion",
+    "fechaModificacion",
+  ];
+
+  const campo = camposPermitidos.includes(ordenarPor) ? ordenarPor : "nombre";
+
+  const sentido = direccion.toLowerCase() === "desc" ? -1 : 1;
+
+  function compararValores(a, b) {
+    if (a === b) return 0;
+    if (a == null) return -1;
+    if (b == null) return 1;
+
+    if (typeof a === "boolean" && typeof b === "boolean") {
+      return Number(a) - Number(b);
+    }
+
+    if (campo === "fechaCreacion" || campo === "fechaModificacion") {
+      const fechaA = Date.parse(a);
+      const fechaB = Date.parse(b);
+
+      if (Number.isFinite(fechaA) && Number.isFinite(fechaB)) {
+        return fechaA - fechaB;
+      }
+    }
+
+    const valorA = String(a);
+    const valorB = String(b);
+
+    return valorA < valorB ? -1 : valorA > valorB ? 1 : 0;
+  }
+
+  filtrados.sort((a, b) => {
+    const resultado = compararValores(a[campo], b[campo]) * sentido;
+
+    if (resultado !== 0) return resultado;
+
+    // Desempate estable por identificador.
+    const idA = String(a.id ?? "");
+    const idB = String(b.id ?? "");
+
+    return idA < idB ? -1 : idA > idB ? 1 : 0;
+  });
+
+  // Paginación de los resultados filtrados.
+  const totalElementos = filtrados.length;
+
+  const totalPaginas = Math.ceil(totalElementos / tamanio);
+
+  const paginaActual = Math.min(pagina, Math.max(0, totalPaginas - 1));
+
+  const inicio = paginaActual * tamanio;
+
+  const contenido = filtrados
+    .slice(inicio, inicio + tamanio)
+    .map((usuario) => ({
+      ...usuario,
+      fechaCreacion: usuario.fechaCreacion ?? null,
+      fechaModificacion: usuario.fechaModificacion ?? null,
+      creadoPor: usuario.creadoPor ?? null,
+      modificadoPor: usuario.modificadoPor ?? null,
+    }));
+
+  // Misma estructura que devuelve Spring Boot.
+  return {
+    contenido,
+    totalElementos,
+    totalPaginas,
+    paginaActual,
+    tamanio,
+    totalUsuarios,
+    totalActivos,
+    totalInactivos,
+  };
+}
+
+/* ==========================================
+   CONSULTA PAGINADA DE USUARIOS
+   ========================================== */
+
 export async function obtenerUsuariosPaginados(
   token,
   {
@@ -58,6 +230,22 @@ export async function obtenerUsuariosPaginados(
   } = {},
   signal,
 ) {
+  const opciones = {
+    pagina,
+    tamanio,
+    busqueda,
+    rol,
+    estado,
+    ordenarPor,
+    direccion,
+  };
+
+  // Si ya detectamos un backend anterior,
+  // evitamos repetir solicitudes que generan error 405.
+  if (backendPaginadoDisponible === false) {
+    return obtenerUsuariosCompatibles(token, opciones, signal);
+  }
+
   const parametros = new URLSearchParams({
     pagina: String(pagina),
     tamanio: String(tamanio),
@@ -76,19 +264,32 @@ export async function obtenerUsuariosPaginados(
     signal,
   });
 
+  // Compatibilidad con versiones anteriores del backend.
+  if (respuesta.status === 404 || respuesta.status === 405) {
+    const datos = await obtenerUsuariosCompatibles(token, opciones, signal);
+
+    backendPaginadoDisponible = false;
+
+    return datos;
+  }
+
+  if (respuesta.status === 401) {
+    throw new Error("Tu sesión expiró. Vuelve a iniciar sesión.");
+  }
+
+  if (respuesta.status === 403) {
+    throw new Error("No tienes permisos para consultar los usuarios.");
+  }
+
   if (!respuesta.ok) {
-    if (respuesta.status === 401) {
-      throw new Error("Tu sesión expiró. Vuelve a iniciar sesión.");
-    }
-
-    if (respuesta.status === 403) {
-      throw new Error("No tienes permisos para consultar los usuarios.");
-    }
-
     throw new Error("No se pudo obtener la lista de usuarios.");
   }
 
-  return await respuesta.json();
+  const datos = await respuesta.json();
+
+  backendPaginadoDisponible = true;
+
+  return datos;
 }
 
 async function solicitudAdministrativa(ruta, metodo, token, datos) {
