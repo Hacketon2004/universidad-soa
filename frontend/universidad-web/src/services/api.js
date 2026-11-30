@@ -170,6 +170,14 @@ async function obtenerUsuariosCompatibles(
   }
 
   filtrados.sort((a, b) => {
+    // Priorizar usuarios activos.
+    const prioridadA = a.activo === false ? 1 : 0;
+    const prioridadB = b.activo === false ? 1 : 0;
+
+    if (prioridadA !== prioridadB) {
+      return prioridadA - prioridadB;
+    }
+
     const resultado = compararValores(a[campo], b[campo]) * sentido;
 
     if (resultado !== 0) return resultado;

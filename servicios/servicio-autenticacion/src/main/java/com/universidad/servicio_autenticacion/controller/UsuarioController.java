@@ -206,12 +206,25 @@ public ResponseEntity<UsuariosPaginadosRespuesta> listarPaginados(
         pagina, Math.max(0, totalPaginas - 1)
     );
 
-    consulta.with(PageRequest.of(
-        pagina,
-        tamanio,
+    Sort ordenamiento = Sort.by(
+    Sort.Direction.DESC, "activo"
+);
+
+if (!"activo".equals(ordenarPor)) {
+    ordenamiento = ordenamiento.and(
         Sort.by(orden, ordenarPor)
-            .and(Sort.by(Sort.Direction.ASC, "id"))
-    ));
+    );
+}
+
+ordenamiento = ordenamiento.and(
+    Sort.by(Sort.Direction.ASC, "id")
+);
+
+consulta.with(PageRequest.of(
+    pagina,
+    tamanio,
+    ordenamiento
+));
 
     List<UsuarioRespuesta> contenido = mongoTemplate
         .find(consulta, Usuario.class)
