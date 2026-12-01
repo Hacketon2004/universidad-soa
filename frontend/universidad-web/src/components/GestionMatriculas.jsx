@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   Plus,
   RefreshCw,
@@ -19,6 +19,9 @@ import {
 
 import SelectorBuscable from "./SelectorBuscable";
 import "./GestionUsuarios.css";
+import EncabezadoOrdenable from "./EncabezadoOrdenable";
+import Paginacion from "./Paginacion";
+import useTablaOrdenada from "../hooks/useTablaOrdenada";
 
 const FORMULARIO_VACIO = { estudianteId: "", cursoId: "", periodo: "2026-II" };
 
@@ -103,6 +106,21 @@ export default function GestionMatriculas({ token }) {
     const curso = cursos.find((c) => String(c.id) === String(cursoId));
     return curso ? `${curso.codigo} - ${curso.nombre}` : cursoId;
   }
+
+
+  // Valor por el que se ordena cada columna (en "curso" se ordena por el nombre, no por el id)
+  const valorColumna = useCallback(
+    (matricula, columna) => {
+      if (columna === "curso") {
+        const curso = cursos.find((c) => String(c.id) === String(matricula.cursoId));
+        return curso ? `${curso.codigo} - ${curso.nombre}` : String(matricula.cursoId);
+      }
+      return matricula[columna];
+    },
+    [cursos]
+  );
+
+  const tabla = useTablaOrdenada(matriculas, valorColumna);
 
   const consultaVigente = useRef(null);
 
@@ -295,12 +313,22 @@ export default function GestionMatriculas({ token }) {
           <div className="usuarios-tabla-contenedor">
             <table className="usuarios-tabla">
               <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Curso</th>
-                  <th>Periodo</th>
-                  <th>Fecha</th>
-                  <th>Estado</th>
+                                <tr>
+                  <EncabezadoOrdenable columna="id" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    ID
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="curso" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Curso
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="periodo" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Periodo
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="fechaMatricula" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Fecha
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="estado" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Estado
+                  </EncabezadoOrdenable>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -346,6 +374,15 @@ export default function GestionMatriculas({ token }) {
                 ))}
               </tbody>
             </table>
+
+            <Paginacion
+              pagina={tabla.pagina}
+              totalPaginas={tabla.totalPaginas}
+              total={tabla.total}
+              desde={tabla.desde}
+              hasta={tabla.hasta}
+              onCambiar={tabla.setPagina}
+            />
 
             {matriculas.length === 0 && (
               <p className="usuarios-vacio">

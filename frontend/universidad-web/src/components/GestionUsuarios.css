@@ -53,6 +53,28 @@
   gap: 16px;
   margin-bottom: 24px;
 }
+
+/* Tarjetas simples de Cursos y Matriculas (se perdieron con el rediseno de Usuarios) */
+.usuarios-resumen > div:not(.usuarios-tarjeta) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #14243e;
+  border: 1px solid #2b4262;
+  padding: 20px;
+  border-radius: 14px;
+}
+.usuarios-resumen > div:not(.usuarios-tarjeta) svg {
+  color: #75adff;
+}
+.usuarios-resumen > div:not(.usuarios-tarjeta) span {
+  color: #aabbd4;
+  font-size: 13px;
+}
+.usuarios-resumen > div:not(.usuarios-tarjeta) strong {
+  font-size: 27px;
+}
+
 .usuarios-tarjeta {
   display: flex;
   align-items: center;

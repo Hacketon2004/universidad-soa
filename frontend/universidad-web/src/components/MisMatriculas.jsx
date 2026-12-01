@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   RefreshCw,
@@ -14,6 +14,9 @@ import {
   matricularme,
 } from "../services/api";
 import SelectorBuscable from "./SelectorBuscable";
+import EncabezadoOrdenable from "./EncabezadoOrdenable";
+import Paginacion from "./Paginacion";
+import useTablaOrdenada from "../hooks/useTablaOrdenada";
 import "./GestionUsuarios.css";
 
 export default function MisMatriculas({ token }) {
@@ -54,6 +57,20 @@ export default function MisMatriculas({ token }) {
     const curso = cursos.find((c) => String(c.id) === String(cursoId));
     return curso ? `${curso.codigo} - ${curso.nombre}` : `Curso ${cursoId}`;
   }
+
+  // Valor por el que se ordena cada columna (en "curso" se ordena por el nombre, no por el id)
+  const valorColumna = useCallback(
+    (matricula, columna) => {
+      if (columna === "curso") {
+        const curso = cursos.find((c) => String(c.id) === String(matricula.cursoId));
+        return curso ? `${curso.codigo} - ${curso.nombre}` : `Curso ${matricula.cursoId}`;
+      }
+      return matricula[columna];
+    },
+    [cursos]
+  );
+
+  const tabla = useTablaOrdenada(matriculas, valorColumna);
 
   // Cursos donde se puede matricular: activos, con cupo y donde aun no tiene matricula activa
   const opcionesCursos = useMemo(() => {
@@ -188,14 +205,22 @@ export default function MisMatriculas({ token }) {
             <table className="usuarios-tabla">
               <thead>
                 <tr>
-                  <th>Curso</th>
-                  <th>Periodo</th>
-                  <th>Fecha</th>
-                  <th>Estado</th>
+                  <EncabezadoOrdenable columna="curso" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Curso
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="periodo" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Periodo
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="fechaMatricula" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Fecha
+                  </EncabezadoOrdenable>
+                  <EncabezadoOrdenable columna="estado" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
+                    Estado
+                  </EncabezadoOrdenable>
                 </tr>
               </thead>
               <tbody>
-                {matriculas.map((matricula) => (
+                {tabla.visibles.map((matricula) => (
                   <tr key={matricula.id}>
                     <td>{nombreCurso(matricula.cursoId)}</td>
                     <td>{matricula.periodo}</td>
@@ -217,6 +242,15 @@ export default function MisMatriculas({ token }) {
                 ))}
               </tbody>
             </table>
+
+            <Paginacion
+              pagina={tabla.pagina}
+              totalPaginas={tabla.totalPaginas}
+              total={tabla.total}
+              desde={tabla.desde}
+              hasta={tabla.hasta}
+              onCambiar={tabla.setPagina}
+            />
           </div>
         ) : null}
       </div>
