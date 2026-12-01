@@ -21,6 +21,7 @@
   .zona-impresion,
   .zona-impresion * {
     visibility: visible;
+    color: #000 !important;
   }
 
   .zona-impresion {

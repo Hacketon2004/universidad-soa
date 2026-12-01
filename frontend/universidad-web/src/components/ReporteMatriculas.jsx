@@ -88,7 +88,7 @@ export default function ReporteMatriculas({ token }) {
         estudiante: estudiante
           ? `${estudiante.apellidos}, ${estudiante.nombres}`
           : `Estudiante ${m.estudianteId}`,
-        codigo: estudiante ? estudiante.codigoEstudiante : "",
+        codigo: estudiante ? estudiante.codigo : "",
         curso: curso ? `${curso.codigo} - ${curso.nombre}` : `Curso ${m.cursoId}`,
         fechaMatricula: m.fechaMatricula,
         estado: m.estado,

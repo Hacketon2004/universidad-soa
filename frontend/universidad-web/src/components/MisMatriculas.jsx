@@ -301,7 +301,7 @@ export default function MisMatriculas({ token, usuarioId }) {
             <span>
               Estudiante: {ficha ? `${ficha.apellidos}, ${ficha.nombres}` : "—"}
             </span>
-            <span>Código: {ficha?.codigoEstudiante ?? "—"}</span>
+            <span>Código: {ficha?.codigo ?? "—"}</span>
             <span>DNI: {ficha?.dni ?? "—"}</span>
             <span>Carrera: {ficha?.carrera ?? "—"}</span>
             <span>Ciclo: {ficha?.cicloActual ?? "—"}</span>
