@@ -1,0 +1,80 @@
+/* Zona que solo aparece al imprimir (constancia y reporte en PDF) */
+.zona-impresion {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .zona-impresion,
+  .zona-impresion * {
+    visibility: visible;
+  }
+
+  .zona-impresion {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    color: #000;
+    background: #fff;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+  }
+
+  .zona-impresion h1 {
+    font-size: 18px;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+
+  .zona-impresion h2 {
+    font-size: 14px;
+    margin: 18px 0 8px;
+  }
+
+  .zona-impresion .impresion-subtitulo {
+    text-align: center;
+    margin: 0 0 16px;
+  }
+
+  .zona-impresion table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .zona-impresion th,
+  .zona-impresion td {
+    border: 1px solid #555;
+    padding: 5px 7px;
+    text-align: left;
+  }
+
+  .zona-impresion th {
+    background: #e6e6e6;
+  }
+
+  .zona-impresion .impresion-datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 24px;
+  }
+
+  .zona-impresion .impresion-pie {
+    margin-top: 20px;
+    font-size: 11px;
+  }
+}
