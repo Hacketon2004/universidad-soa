@@ -52,6 +52,12 @@ public class SecurityConfig {
                     "/api/matriculas/mias"
                 ).hasAuthority("ROLE_ESTUDIANTE")
 
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/matriculas/reporte",
+                    "/api/matriculas/periodos"
+                ).hasAnyAuthority("ROLE_ADMINISTRADOR", "ROLE_SECRETARIA")
+
                 .anyRequest().denyAll()
             )
             .addFilterAfter(

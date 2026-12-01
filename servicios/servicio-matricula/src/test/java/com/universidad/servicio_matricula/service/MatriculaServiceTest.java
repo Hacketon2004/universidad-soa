@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.universidad.servicio_matricula.cliente.CursoClient;
 import com.universidad.servicio_matricula.cliente.EstudianteClient;
+import com.universidad.servicio_matricula.dto.ReporteMatriculaResponse;
 import com.universidad.servicio_matricula.model.EstadoMatricula;
 import com.universidad.servicio_matricula.model.Matricula;
 import com.universidad.servicio_matricula.repository.MatriculaRepository;
@@ -211,5 +212,48 @@ class MatriculaServiceTest {
 
         verifyNoInteractions(cursos);
         verify(repositorio, never()).save(any());
+    }
+
+
+    private static Matricula matricula(Long estudianteId, Long cursoId, EstadoMatricula estado) {
+        Matricula m = new Matricula();
+        m.setEstudianteId(estudianteId);
+        m.setCursoId(cursoId);
+        m.setPeriodo("2026-II");
+        m.setEstado(estado);
+        return m;
+    }
+
+    @Test
+    void reporte_cuentaTotales_estudiantesUnicos_yOrdenaCursosPorMatriculados() {
+        when(repositorio.findByPeriodo("2026-II")).thenReturn(List.of(
+                matricula(1L, 101L, EstadoMatricula.ACTIVA),
+                matricula(1L, 102L, EstadoMatricula.ACTIVA),
+                matricula(2L, 102L, EstadoMatricula.ACTIVA),
+                matricula(3L, 101L, EstadoMatricula.ANULADA)));
+
+        ReporteMatriculaResponse reporte = servicio.generarReporte("2026-II");
+
+        assertEquals(4, reporte.totalMatriculas());
+        assertEquals(3, reporte.activas());
+        assertEquals(1, reporte.anuladas());
+        assertEquals(2, reporte.estudiantesMatriculados());
+        assertEquals(102L, reporte.cursos().get(0).cursoId());
+        assertEquals(2, reporte.cursos().get(0).activas());
+        assertEquals(101L, reporte.cursos().get(1).cursoId());
+        assertEquals(1, reporte.cursos().get(1).activas());
+        assertEquals(1, reporte.cursos().get(1).anuladas());
+        verifyNoInteractions(estudiantes, cursos);
+    }
+
+    @Test
+    void reporte_periodoSinMatriculas_devuelveCeros() {
+        when(repositorio.findByPeriodo("2030-I")).thenReturn(List.of());
+
+        ReporteMatriculaResponse reporte = servicio.generarReporte("2030-I");
+
+        assertEquals(0, reporte.totalMatriculas());
+        assertEquals(0, reporte.estudiantesMatriculados());
+        assertEquals(0, reporte.cursos().size());
     }
 }

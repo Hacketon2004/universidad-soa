@@ -1,8 +1,11 @@
 package com.universidad.servicio_matricula.service;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -10,6 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.universidad.servicio_matricula.cliente.CursoClient;
 import com.universidad.servicio_matricula.cliente.EstudianteClient;
+import com.universidad.servicio_matricula.dto.ReporteMatriculaResponse;
+import com.universidad.servicio_matricula.dto.ReporteMatriculaResponse.ResumenCurso;
 import com.universidad.servicio_matricula.model.EstadoMatricula;
 import com.universidad.servicio_matricula.model.Matricula;
 import com.universidad.servicio_matricula.repository.MatriculaRepository;
@@ -102,6 +107,51 @@ public class MatriculaService {
     public List<Matricula> listarMias(String usuarioId, String authorization) {
         Long estudianteId = estudianteClient.obtenerIdPorUsuario(usuarioId, authorization);
         return matriculaRepository.findByEstudianteId(estudianteId);
+    }
+
+    // 4. REPORTE de un periodo: totales, resumen por curso (mas matriculados primero) y detalle
+    public ReporteMatriculaResponse generarReporte(String periodo) {
+        List<Matricula> matriculas = matriculaRepository.findByPeriodo(periodo);
+
+        long activas = matriculas.stream()
+                .filter(m -> m.getEstado() == EstadoMatricula.ACTIVA)
+                .count();
+
+        long estudiantes = matriculas.stream()
+                .filter(m -> m.getEstado() == EstadoMatricula.ACTIVA)
+                .map(Matricula::getEstudianteId)
+                .distinct()
+                .count();
+
+        Map<Long, List<Matricula>> porCurso = matriculas.stream()
+                .collect(Collectors.groupingBy(Matricula::getCursoId));
+
+        List<ResumenCurso> cursos = porCurso.entrySet().stream()
+                .map(e -> new ResumenCurso(
+                        e.getKey(),
+                        contar(e.getValue(), EstadoMatricula.ACTIVA),
+                        contar(e.getValue(), EstadoMatricula.ANULADA)))
+                .sorted(Comparator.comparingLong(ResumenCurso::activas).reversed()
+                        .thenComparing(ResumenCurso::cursoId))
+                .toList();
+
+        return new ReporteMatriculaResponse(
+                periodo,
+                matriculas.size(),
+                activas,
+                matriculas.size() - activas,
+                estudiantes,
+                cursos,
+                matriculas);
+    }
+
+    // 5. PERIODOS que tienen matriculas (para el filtro del reporte)
+    public List<String> listarPeriodos() {
+        return matriculaRepository.listarPeriodos();
+    }
+
+    private long contar(List<Matricula> matriculas, EstadoMatricula estado) {
+        return matriculas.stream().filter(m -> m.getEstado() == estado).count();
     }
 
     // 3. ANULAR
