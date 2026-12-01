@@ -399,6 +399,15 @@ export function editarEstudiante(token, id, datos) {
   );
 }
 
+export function obtenerMiFicha(token, usuarioId) {
+  return solicitudEstudiantes(
+    `/usuario/${encodeURIComponent(usuarioId)}`,
+    "GET",
+    token
+  );
+}
+
+
 export function cambiarEstadoEstudiante(token, id, activo) {
   return solicitudEstudiantes(
     `/${encodeURIComponent(id)}/estado`,
@@ -456,6 +465,15 @@ export function obtenerMisMatriculas(token) {
 
 export function matricularme(token, cursoId) {
   return solicitudMatricula("/mias", "POST", token, { cursoId });
+}
+
+export function obtenerReporteMatriculas(token, periodo) {
+  const filtro = periodo ? `?periodo=${encodeURIComponent(periodo)}` : "";
+  return solicitudMatricula(`/reporte${filtro}`, "GET", token);
+}
+
+export function obtenerPeriodosMatricula(token) {
+  return solicitudMatricula("/periodos", "GET", token);
 }
 
 export function registrarMatricula(token, datos) {

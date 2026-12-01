@@ -6,20 +6,23 @@ import {
   CircleCheck,
   CircleX,
   X,
+  FileDown,
 } from "lucide-react";
 
 import {
   obtenerMisMatriculas,
   obtenerCursos,
   matricularme,
+  obtenerMiFicha,
 } from "../services/api";
 import SelectorBuscable from "./SelectorBuscable";
 import EncabezadoOrdenable from "./EncabezadoOrdenable";
 import Paginacion from "./Paginacion";
 import useTablaOrdenada from "../hooks/useTablaOrdenada";
 import "./GestionUsuarios.css";
+import "./Impresion.css";
 
-export default function MisMatriculas({ token }) {
+export default function MisMatriculas({ token, usuarioId }) {
   const [matriculas, setMatriculas] = useState([]);
   const [cursos, setCursos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -30,6 +33,7 @@ export default function MisMatriculas({ token }) {
   const [cursoElegido, setCursoElegido] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [errorModal, setErrorModal] = useState("");
+  const [ficha, setFicha] = useState(null);
 
   async function cargar() {
     setCargando(true);
@@ -52,6 +56,13 @@ export default function MisMatriculas({ token }) {
   useEffect(() => {
     cargar();
   }, [token]);
+
+  // Datos del alumno para la constancia (si falla, la constancia sale sin ellos)
+  useEffect(() => {
+    if (usuarioId) {
+      obtenerMiFicha(token, usuarioId).then(setFicha).catch(() => setFicha(null));
+    }
+  }, [token, usuarioId]);
 
   function nombreCurso(cursoId) {
     const curso = cursos.find((c) => String(c.id) === String(cursoId));
@@ -130,6 +141,19 @@ export default function MisMatriculas({ token }) {
     }
   }
 
+  // Constancia: cursos activos del periodo mas reciente
+  const periodoConstancia = matriculas
+    .filter((m) => m.estado === "ACTIVA")
+    .map((m) => m.periodo)
+    .sort()
+    .at(-1);
+
+  const cursosConstancia = matriculas
+    .filter((m) => m.estado === "ACTIVA" && m.periodo === periodoConstancia)
+    .map((m) => cursos.find((c) => String(c.id) === String(m.cursoId)) || { id: m.cursoId, codigo: "", nombre: `Curso ${m.cursoId}` });
+
+  const totalCreditos = cursosConstancia.reduce((suma, c) => suma + (c.creditos || 0), 0);
+
   const activas = matriculas.filter((m) => m.estado === "ACTIVA").length;
   const anuladas = matriculas.filter((m) => m.estado === "ANULADA").length;
 
@@ -151,6 +175,16 @@ export default function MisMatriculas({ token }) {
           >
             <RefreshCw size={18} />
             Actualizar
+          </button>
+
+          <button
+            type="button"
+            className="usuarios-boton-secundario"
+            onClick={() => window.print()}
+            disabled={cargando || cursosConstancia.length === 0}
+          >
+            <FileDown size={18} />
+            Descargar constancia (PDF)
           </button>
 
           <button
@@ -254,6 +288,56 @@ export default function MisMatriculas({ token }) {
           </div>
         ) : null}
       </div>
+
+      {/* Constancia: solo aparece al imprimir o guardar como PDF */}
+      {cursosConstancia.length > 0 && (
+        <div className="zona-impresion">
+          <h1>Universidad Privada Nueva Generación</h1>
+          <p className="impresion-subtitulo">
+            Constancia de matrícula · Periodo {periodoConstancia}
+          </p>
+
+          <div className="impresion-datos">
+            <span>
+              Estudiante: {ficha ? `${ficha.apellidos}, ${ficha.nombres}` : "—"}
+            </span>
+            <span>Código: {ficha?.codigoEstudiante ?? "—"}</span>
+            <span>DNI: {ficha?.dni ?? "—"}</span>
+            <span>Carrera: {ficha?.carrera ?? "—"}</span>
+            <span>Ciclo: {ficha?.cicloActual ?? "—"}</span>
+          </div>
+
+          <h2>Cursos matriculados</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Curso</th>
+                <th>Ciclo</th>
+                <th>Créditos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cursosConstancia.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.codigo}</td>
+                  <td>{c.nombre}</td>
+                  <td>{c.ciclo ?? "—"}</td>
+                  <td>{c.creditos ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <p className="impresion-pie">
+            Total de créditos: {totalCreditos}
+            <br />
+            Emitida el {new Date().toLocaleString("es-PE")}
+            <br />
+            Documento informativo generado por el Sistema de Gestión Académica.
+          </p>
+        </div>
+      )}
 
       {modalAbierto && (
         <div className="usuarios-modal-fondo">

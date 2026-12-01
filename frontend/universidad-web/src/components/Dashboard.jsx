@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ArrowRight,
   Clock3,
+  ChartBar,
 } from "lucide-react";
 
 import GestionUsuarios from "./GestionUsuarios";
@@ -20,6 +21,7 @@ import GestionEstudiantes from "./GestionEstudiantes";
 import GestionMatriculas from "./GestionMatriculas";
 import MisMatriculas from "./MisMatriculas";
 import GestionCursos from "./GestionCursos";
+import ReporteMatriculas from "./ReporteMatriculas";
 import "./Dashboard.css";
 
 const modulos = [
@@ -62,6 +64,14 @@ const modulos = [
     icono: ClipboardList,
     disponible: true,
     roles: ["ADMINISTRADOR", "SECRETARIA", "ESTUDIANTE"],
+  },
+  {
+    id: "reportes",
+    nombre: "Reportes",
+    descripcion: "Reporte de matrícula por periodo y curso.",
+    icono: ChartBar,
+    disponible: true,
+    roles: ["ADMINISTRADOR", "SECRETARIA"],
   },
 ];
 
@@ -236,7 +246,9 @@ function Dashboard({ sesion, onCerrarSesion }) {
           ) : seccion === "matriculas" && ["ADMINISTRADOR", "SECRETARIA"].includes(rol) ? (
             <GestionMatriculas token={sesion.token} />
           ) : seccion === "matriculas" && rol === "ESTUDIANTE" ? (
-            <MisMatriculas token={sesion.token} />
+            <MisMatriculas token={sesion.token} usuarioId={sesion.id} />
+          ) : seccion === "reportes" && ["ADMINISTRADOR", "SECRETARIA"].includes(rol) ? (
+            <ReporteMatriculas token={sesion.token} />
           ) : seccion === "cursos" ? (
             <GestionCursos token={sesion.token} rol={rol} />
           ) : (
