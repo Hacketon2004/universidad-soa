@@ -22,6 +22,8 @@ import GestionMatriculas from "./GestionMatriculas";
 import MisMatriculas from "./MisMatriculas";
 import GestionCursos from "./GestionCursos";
 import ReporteMatriculas from "./ReporteMatriculas";
+import GestionFinanzas from "./GestionFinanzas";
+import MisFinanzas from "./MisFinanzas";
 import "./Dashboard.css";
 
 const modulos = [
@@ -54,7 +56,7 @@ const modulos = [
     nombre: "Finanzas",
     descripcion: "Pagos y obligaciones financieras.",
     icono: Wallet,
-    disponible: false,
+    disponible: true,
     roles: ["ADMINISTRADOR", "SECRETARIA", "ESTUDIANTE"],
   },
   {
@@ -249,6 +251,10 @@ function Dashboard({ sesion, onCerrarSesion }) {
             <MisMatriculas token={sesion.token} usuarioId={sesion.id} />
           ) : seccion === "reportes" && ["ADMINISTRADOR", "SECRETARIA"].includes(rol) ? (
             <ReporteMatriculas token={sesion.token} />
+          ) : seccion === "finanzas" && rol === "ESTUDIANTE" ? (
+            <MisFinanzas token={sesion.token} nombre={sesion.nombre} />
+          ) : seccion === "finanzas" && ["ADMINISTRADOR", "SECRETARIA"].includes(rol) ? (
+            <GestionFinanzas token={sesion.token} />
           ) : seccion === "cursos" ? (
             <GestionCursos token={sesion.token} rol={rol} />
           ) : (

@@ -1,0 +1,192 @@
+/* Pantallas de Finanzas (estudiante y secretaria/administrador) */
+
+.fin-resumen {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.fin-resumen .fin-alerta svg,
+.fin-resumen .fin-alerta strong {
+  color: #ffad9d;
+}
+
+.fin-resumen strong {
+  word-break: break-word;
+}
+
+@media (max-width: 900px) {
+  .fin-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .fin-resumen {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.fin-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #14243e;
+  color: #b9cbe3;
+  border: 1px solid #2b4262;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fin-tabs button.activo {
+  background: #2b5fb4;
+  border-color: #4b82db;
+  color: #fff;
+}
+
+.usuarios-estado.fin-pagada {
+  background: #123e32;
+  color: #73e0af;
+}
+
+.usuarios-estado.fin-pendiente {
+  background: #19325a;
+  color: #9cc4ff;
+}
+
+.usuarios-estado.fin-parcial {
+  background: #4a3a14;
+  color: #fcd38d;
+}
+
+.usuarios-estado.fin-vencida {
+  background: #49302d;
+  color: #ffad9d;
+}
+
+.fin-sub {
+  display: block;
+  margin-top: 2px;
+  color: #94abc8;
+  font-size: 12px;
+}
+
+.fin-sub.vencida {
+  color: #ffad9d;
+}
+
+.fin-boton-pagar {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #2b5fb4;
+  color: #fff;
+  border: 1px solid #4b82db;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fin-boton-pagar:hover:not(:disabled) {
+  background: #3470cc;
+}
+
+.fin-boton-pagar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fin-selector {
+  margin-bottom: 18px;
+}
+
+.fin-selector label {
+  display: block;
+  margin-bottom: 8px;
+  color: #c9d8eb;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fin-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+
+.fin-barra h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.fin-aviso {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #4a3a14;
+  color: #fcd38d;
+  font-size: 13px;
+}
+
+.fin-saldo-modal {
+  margin: 0;
+  color: #c9d8eb;
+}
+
+.fin-comprobante {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fin-comprobante h3 {
+  margin: 0 26px 4px 0;
+  font-size: 22px;
+  color: #f1f5f9;
+}
+
+.fin-comprobante dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.fin-comprobante dt {
+  color: #94abc8;
+  font-size: 13px;
+}
+
+.fin-comprobante dd {
+  margin: 0;
+  color: #f1f5f9;
+  text-align: right;
+}
+
+.fin-comprobante .fin-total {
+  font-size: 18px;
+  font-weight: 700;
+  color: #73e0af;
+}
+
+.usuarios-formulario-acciones .fin-boton-imprimir {
+  background: #2b5fb4;
+  color: #fff;
+  border: 0;
+  border-radius: 9px;
+  padding: 12px 18px;
+  cursor: pointer;
+}

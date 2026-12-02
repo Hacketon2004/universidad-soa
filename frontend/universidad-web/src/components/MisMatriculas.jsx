@@ -14,7 +14,9 @@ import {
   obtenerCursos,
   matricularme,
   obtenerMiFicha,
+  obtenerPrecios,
 } from "../services/api";
+import { soles } from "../utils/dinero";
 import SelectorBuscable from "./SelectorBuscable";
 import EncabezadoOrdenable from "./EncabezadoOrdenable";
 import Paginacion from "./Paginacion";
@@ -25,6 +27,7 @@ import "./Impresion.css";
 export default function MisMatriculas({ token, usuarioId }) {
   const [matriculas, setMatriculas] = useState([]);
   const [cursos, setCursos] = useState([]);
+  const [precios, setPrecios] = useState({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -39,12 +42,19 @@ export default function MisMatriculas({ token, usuarioId }) {
     setCargando(true);
     setError("");
     try {
-      const [datosMatriculas, datosCursos] = await Promise.all([
+      const [datosMatriculas, datosCursos, datosPrecios] = await Promise.all([
         obtenerMisMatriculas(token),
         obtenerCursos(token).catch(() => []),
+        obtenerPrecios(token).catch(() => []),
       ]);
       setMatriculas(Array.isArray(datosMatriculas) ? datosMatriculas : []);
       setCursos(Array.isArray(datosCursos) ? datosCursos : []);
+      // Precio de cada curso por su id (si finanzas no responde, simplemente no se muestran)
+      setPrecios(
+        Object.fromEntries(
+          (Array.isArray(datosPrecios) ? datosPrecios : []).map((p) => [p.cursoId, p.precio])
+        )
+      );
     } catch (err) {
       setMatriculas([]);
       setError(err.message);
@@ -63,6 +73,10 @@ export default function MisMatriculas({ token, usuarioId }) {
       obtenerMiFicha(token, usuarioId).then(setFicha).catch(() => setFicha(null));
     }
   }, [token, usuarioId]);
+
+  function precioDe(cursoId) {
+    return precios[cursoId] !== undefined ? soles(precios[cursoId]) : "—";
+  }
 
   function nombreCurso(cursoId) {
     const curso = cursos.find((c) => String(c.id) === String(cursoId));
@@ -102,9 +116,11 @@ export default function MisMatriculas({ token, usuarioId }) {
       .map((c) => ({
         valor: String(c.id),
         titulo: `${c.codigo} - ${c.nombre}`,
-        detalle: `Ciclo ${c.ciclo} · ${c.creditos} créditos · ${c.cuposDisponibles}/${c.cuposTotales} cupos`,
+        detalle: `Ciclo ${c.ciclo} · ${c.creditos} créditos · ${c.cuposDisponibles}/${c.cuposTotales} cupos${
+          precios[c.id] !== undefined ? ` · ${soles(precios[c.id])}` : ""
+        }`,
       }));
-  }, [cursos, matriculas]);
+  }, [cursos, matriculas, precios]);
 
   function abrirModal() {
     setCursoElegido("");
@@ -132,7 +148,7 @@ export default function MisMatriculas({ token, usuarioId }) {
     try {
       await matricularme(token, Number(cursoElegido));
       setModalAbierto(false);
-      setMensaje("Te matriculaste correctamente.");
+      setMensaje("Te matriculaste correctamente. Tus cuotas de pago ya están en el módulo Finanzas.");
       await cargar();
     } catch (err) {
       setErrorModal(err.message);
@@ -242,6 +258,7 @@ export default function MisMatriculas({ token, usuarioId }) {
                   <EncabezadoOrdenable columna="curso" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
                     Curso
                   </EncabezadoOrdenable>
+                  <th>Precio</th>
                   <EncabezadoOrdenable columna="periodo" orden={tabla.orden} onOrdenar={tabla.ordenarPor}>
                     Periodo
                   </EncabezadoOrdenable>
@@ -257,6 +274,7 @@ export default function MisMatriculas({ token, usuarioId }) {
                 {tabla.visibles.map((matricula) => (
                   <tr key={matricula.id}>
                     <td>{nombreCurso(matricula.cursoId)}</td>
+                    <td>{precioDe(matricula.cursoId)}</td>
                     <td>{matricula.periodo}</td>
                     <td>
                       {new Date(matricula.fechaMatricula).toLocaleString("es-PE")}
@@ -369,6 +387,13 @@ export default function MisMatriculas({ token, usuarioId }) {
                 vacio="No hay cursos disponibles para ti en este momento"
                 deshabilitado={guardando}
               />
+
+              {cursoElegido && precios[cursoElegido] !== undefined && (
+                <small>
+                  Precio del curso: <strong>{soles(precios[cursoElegido])}</strong>. Se paga en
+                  cuotas desde el módulo Finanzas.
+                </small>
+              )}
 
               {errorModal && (
                 <p className="usuarios-error" role="alert">

@@ -33,6 +33,9 @@ public final class Dtos {
             @NotNull @DecimalMin("0.01") BigDecimal monto,
             @NotBlank String metodo) {}
 
+    public record TarifaRequest(
+            @NotNull @DecimalMin("0.01") BigDecimal precio) {}
+
     public record DeudaResponse(
             String id,
             String estudianteId,
@@ -47,7 +50,10 @@ public final class Dtos {
             BigDecimal saldo,
             LocalDate fechaVencimiento,
             long diasParaVencer,
-            EstadoDeuda estado) {}
+            EstadoDeuda estado,
+            Long cursoId,
+            Integer cuota,
+            Integer totalCuotas) {}
 
     public record PagoResponse(Pago pago, Comprobante comprobante) {}
 
@@ -58,4 +64,19 @@ public final class Dtos {
             int deudasPendientes,
             int deudasVencidas,
             LocalDate proximoVencimiento) {}
+
+    public record PrecioCursoResponse(
+            Long cursoId,
+            String codigo,
+            String nombre,
+            Integer creditos,
+            BigDecimal precio,
+            boolean personalizado) {}
+
+    public record ResumenGeneralResponse(
+            BigDecimal totalPorCobrar,
+            BigDecimal totalVencido,
+            BigDecimal totalCobrado,
+            int estudiantesConDeuda,
+            int deudasVencidas) {}
 }

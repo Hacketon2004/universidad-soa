@@ -12,10 +12,12 @@ import {
 import {
   obtenerEstudiantes,
   obtenerCursos,
+  obtenerPrecios,
   obtenerMatriculasPorEstudiante,
   registrarMatricula,
   anularMatricula,
 } from "../services/api";
+import { soles } from "../utils/dinero";
 
 import SelectorBuscable from "./SelectorBuscable";
 import "./GestionUsuarios.css";
@@ -37,17 +39,24 @@ export default function GestionMatriculas({ token }) {
   const [mensaje, setMensaje] = useState("");
   const [modalAbierto, setModalAbierto] = useState(false);
   const [formulario, setFormulario] = useState(FORMULARIO_VACIO);
+  const [precios, setPrecios] = useState({});
 
   useEffect(() => {
     let activo = true;
 
     async function cargarDatosIniciales() {
       try {
-        const [datosEstudiantes, datosCursos] = await Promise.all([
+        const [datosEstudiantes, datosCursos, datosPrecios] = await Promise.all([
           obtenerEstudiantes(token),
           obtenerCursos(token),
+          obtenerPrecios(token).catch(() => []),
         ]);
         if (activo) {
+          setPrecios(
+            Object.fromEntries(
+              (Array.isArray(datosPrecios) ? datosPrecios : []).map((p) => [p.cursoId, p.precio])
+            )
+          );
           setEstudiantes(
             Array.isArray(datosEstudiantes) ? datosEstudiantes : []
           );
@@ -98,9 +107,11 @@ export default function GestionMatriculas({ token }) {
       .map((c) => ({
         valor: String(c.id),
         titulo: `${c.codigo} - ${c.nombre}`,
-        detalle: `ID ${c.id} · Ciclo ${c.ciclo} · ${c.cuposDisponibles}/${c.cuposTotales} cupos`,
+        detalle: `ID ${c.id} · Ciclo ${c.ciclo} · ${c.cuposDisponibles}/${c.cuposTotales} cupos${
+          precios[c.id] !== undefined ? ` · ${soles(precios[c.id])}` : ""
+        }`,
       }));
-  }, [cursos]);
+  }, [cursos, precios]);
 
   function obtenerNombreCurso(cursoId) {
     const curso = cursos.find((c) => String(c.id) === String(cursoId));

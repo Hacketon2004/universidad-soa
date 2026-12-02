@@ -106,6 +106,9 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/universidad_financiero
       AUTH_URL: http://servicio-autenticacion:8081
+      ESTUDIANTE_URL: http://servicio-estudiante:8082
+      CURSO_URL: http://servicio-curso:8083
+      MATRICULA_URL: http://servicio-matricula:8085
       JAVA_TOOL_OPTIONS: -Xmx256m
     depends_on:
       - mongo

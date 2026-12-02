@@ -20,7 +20,12 @@ public record Deuda(
         String motivoDescuento,
         BigDecimal montoPagado,
         LocalDate fechaVencimiento,
-        LocalDateTime creadoEn) {
+        LocalDateTime creadoEn,
+        // Solo para cuotas generadas desde una matricula (en deudas manuales van en null)
+        @Indexed Long matriculaId,
+        Long cursoId,
+        Integer cuota,
+        Integer totalCuotas) {
 
     public BigDecimal montoFinal() {
         return montoOriginal.subtract(descuento);
@@ -32,11 +37,13 @@ public record Deuda(
 
     public Deuda conDescuento(BigDecimal nuevoDescuento, String motivo) {
         return new Deuda(id, estudianteId, concepto, descripcion, periodo, montoOriginal,
-                nuevoDescuento, motivo, montoPagado, fechaVencimiento, creadoEn);
+                nuevoDescuento, motivo, montoPagado, fechaVencimiento, creadoEn,
+                matriculaId, cursoId, cuota, totalCuotas);
     }
 
     public Deuda conMontoPagado(BigDecimal nuevoMontoPagado) {
         return new Deuda(id, estudianteId, concepto, descripcion, periodo, montoOriginal,
-                descuento, motivoDescuento, nuevoMontoPagado, fechaVencimiento, creadoEn);
+                descuento, motivoDescuento, nuevoMontoPagado, fechaVencimiento, creadoEn,
+                matriculaId, cursoId, cuota, totalCuotas);
     }
 }

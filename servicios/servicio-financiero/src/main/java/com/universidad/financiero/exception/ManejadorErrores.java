@@ -5,10 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ManejadorErrores {
@@ -31,7 +33,14 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.BAD_REQUEST, sb.toString());
     }
 
-    private ResponseEntity<Map<String, Object>> respuesta(HttpStatus status, String mensaje) {
+    // Errores al consultar estudiantes, matricula o cursos (no disponible, no vinculado, etc.)
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> estadoHttp(ResponseStatusException ex) {
+        String mensaje = ex.getReason() != null ? ex.getReason() : "No se pudo completar la operacion";
+        return respuesta(ex.getStatusCode(), mensaje);
+    }
+
+    private ResponseEntity<Map<String, Object>> respuesta(HttpStatusCode status, String mensaje) {
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("timestamp", LocalDateTime.now().toString());
         cuerpo.put("status", status.value());
