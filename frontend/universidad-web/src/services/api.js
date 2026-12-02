@@ -572,3 +572,123 @@ export function cancelarCurso(token, id, datos) {
 export function darDeBajaCurso(token, id) {
   return solicitudCursos(`/${encodeURIComponent(id)}`, "DELETE", token);
 }
+
+// ===============================
+// FINANZAS
+// ===============================
+
+async function solicitudFinanzas(ruta, metodo, token, datos) {
+  const respuesta = await fetch(`${API_URL}/finanzas${ruta}`, {
+    method: metodo,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(datos ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(datos ? { body: JSON.stringify(datos) } : {}),
+  });
+
+  const resultado = await respuesta.json().catch(() => ({}));
+
+  if (!respuesta.ok) {
+    if (respuesta.status === 401) {
+      throw new Error("Tu sesion expiro. Vuelve a iniciar sesion.");
+    }
+
+    if (respuesta.status === 403) {
+      throw new Error("No tienes permisos para esta accion en finanzas.");
+    }
+
+    throw new Error(
+      resultado.mensaje ||
+        resultado.message ||
+        `No se pudo completar la operacion (${respuesta.status})`,
+    );
+  }
+
+  return resultado;
+}
+
+// Estudiante: solo ve y paga lo suyo
+export function obtenerMisDeudas(token) {
+  return solicitudFinanzas("/mis/deudas", "GET", token);
+}
+
+export function obtenerMiResumenFinanzas(token) {
+  return solicitudFinanzas("/mis/resumen", "GET", token);
+}
+
+export function obtenerMisComprobantes(token) {
+  return solicitudFinanzas("/mis/comprobantes", "GET", token);
+}
+
+export function pagarCuota(token, datos) {
+  return solicitudFinanzas("/mis/pagos", "POST", token, datos);
+}
+
+// Precio de cada curso (lo ve cualquier usuario autenticado)
+export function obtenerPrecios(token) {
+  return solicitudFinanzas("/precios", "GET", token);
+}
+
+// Secretaria y administrador
+export function obtenerResumenGeneral(token) {
+  return solicitudFinanzas("/resumen-general", "GET", token);
+}
+
+export function sincronizarDeudasEstudiante(token, estudianteId) {
+  return solicitudFinanzas(
+    `/estudiantes/${encodeURIComponent(estudianteId)}/sincronizar`,
+    "POST",
+    token,
+  );
+}
+
+export function obtenerDeudasEstudiante(token, estudianteId) {
+  return solicitudFinanzas(
+    `/deudas/estudiante/${encodeURIComponent(estudianteId)}`,
+    "GET",
+    token,
+  );
+}
+
+export function obtenerComprobantesEstudiante(token, estudianteId) {
+  return solicitudFinanzas(
+    `/comprobantes/estudiante/${encodeURIComponent(estudianteId)}`,
+    "GET",
+    token,
+  );
+}
+
+export function crearDeudaManual(token, datos) {
+  return solicitudFinanzas("/deudas", "POST", token, datos);
+}
+
+export function aplicarDescuentoDeuda(token, deudaId, datos) {
+  return solicitudFinanzas(
+    `/deudas/${encodeURIComponent(deudaId)}/descuento`,
+    "POST",
+    token,
+    datos,
+  );
+}
+
+export function cobrarDeuda(token, datos) {
+  return solicitudFinanzas("/pagos", "POST", token, datos);
+}
+
+export function fijarTarifaCurso(token, cursoId, precio) {
+  return solicitudFinanzas(
+    `/tarifas/${encodeURIComponent(cursoId)}`,
+    "PUT",
+    token,
+    { precio },
+  );
+}
+
+export function quitarTarifaCurso(token, cursoId) {
+  return solicitudFinanzas(
+    `/tarifas/${encodeURIComponent(cursoId)}`,
+    "DELETE",
+    token,
+  );
+}

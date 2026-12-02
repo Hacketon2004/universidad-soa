@@ -3,6 +3,7 @@ package com.universidad.financiero.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,6 +26,11 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
+                        // Precios de los cursos: los puede ver cualquier usuario autenticado
+                        .requestMatchers(HttpMethod.GET, "/api/finanzas/precios").authenticated()
+                        // El estudiante solo accede a lo suyo
+                        .requestMatchers("/api/finanzas/mis/**").hasAuthority("ROLE_ESTUDIANTE")
+                        // Todo lo demas: caja, deudas, descuentos y tarifas
                         .requestMatchers("/api/finanzas/**")
                                 .hasAnyAuthority("ROLE_ADMINISTRADOR", "ROLE_SECRETARIA")
                         .anyRequest().denyAll()

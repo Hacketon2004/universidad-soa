@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { soles } from "../utils/dinero";
 import {
   Plus,
   Search,
@@ -23,6 +24,7 @@ import {
 
 import {
   obtenerCursos,
+  obtenerPrecios,
   obtenerCurso,
   obtenerCursosPorCiclo,
   obtenerCursosPorDocente,
@@ -61,6 +63,7 @@ export default function GestionCursos({ token, rol }) {
   const esAdmin = rol === "ADMINISTRADOR";
 
   const [cursos, setCursos] = useState([]);
+  const [precios, setPrecios] = useState({});
   const [todosLosCursos, setTodosLosCursos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -117,6 +120,16 @@ export default function GestionCursos({ token, rol }) {
       const lista = Array.isArray(datos) ? datos : [];
       setCursos(lista);
       setTodosLosCursos(lista);
+      // Precios desde finanzas: si ese servicio no responde, la tabla sigue funcionando sin precios
+      obtenerPrecios(token)
+        .then((datosPrecios) =>
+          setPrecios(
+            Object.fromEntries(
+              (Array.isArray(datosPrecios) ? datosPrecios : []).map((p) => [p.cursoId, p.precio])
+            )
+          )
+        )
+        .catch(() => setPrecios({}));
     } catch (err) {
       setError(err.message || "Error al cargar los cursos.");
       setCursos([]);
@@ -710,6 +723,7 @@ export default function GestionCursos({ token, rol }) {
                   <th>Nombre</th>
                   <th>Ciclo</th>
                   <th>Créditos</th>
+                  <th>Precio</th>
                   <th>Cupos</th>
                   <th>Docente</th>
                   <th>Estado</th>
@@ -725,6 +739,7 @@ export default function GestionCursos({ token, rol }) {
                     <td>{curso.nombre}</td>
                     <td>Ciclo {curso.ciclo}</td>
                     <td>{curso.creditos}</td>
+                    <td>{precios[curso.id] !== undefined ? soles(precios[curso.id]) : "—"}</td>
                     <td>
                       <div>
                         <span>
@@ -855,6 +870,12 @@ export default function GestionCursos({ token, rol }) {
                   <div>
                     <span className="cursos-detalle-label">Créditos:</span>
                     <strong>{detalleCurso.creditos}</strong>
+                  </div>
+                  <div>
+                    <span className="cursos-detalle-label">Precio:</span>
+                    <strong>
+                      {precios[detalleCurso.id] !== undefined ? soles(precios[detalleCurso.id]) : "—"}
+                    </strong>
                   </div>
                   <div>
                     <span className="cursos-detalle-label">Estado:</span>

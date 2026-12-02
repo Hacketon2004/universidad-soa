@@ -2,11 +2,16 @@ package com.universidad.financiero.controller;
 
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -17,14 +22,19 @@ import com.universidad.financiero.dto.Dtos.DescuentoRequest;
 import com.universidad.financiero.dto.Dtos.DeudaResponse;
 import com.universidad.financiero.dto.Dtos.PagoRequest;
 import com.universidad.financiero.dto.Dtos.PagoResponse;
+import com.universidad.financiero.dto.Dtos.PrecioCursoResponse;
+import com.universidad.financiero.dto.Dtos.ResumenGeneralResponse;
 import com.universidad.financiero.dto.Dtos.ResumenResponse;
+import com.universidad.financiero.dto.Dtos.TarifaRequest;
 import com.universidad.financiero.model.Comprobante;
 import com.universidad.financiero.model.EstadoDeuda;
 import com.universidad.financiero.model.Pago;
+import com.universidad.financiero.model.Tarifa;
 import com.universidad.financiero.service.FinancieroService;
 
 import jakarta.validation.Valid;
 
+// Endpoints de ADMINISTRADOR y SECRETARIA (salvo GET /precios, que puede ver cualquier usuario autenticado)
 @RestController
 @RequestMapping("/api/finanzas")
 public class FinancieroController {
@@ -64,7 +74,19 @@ public class FinancieroController {
         return servicio.resumen(estudianteId);
     }
 
-    // ----- Pagos -----
+    // Genera las cuotas de las matriculas del estudiante que todavia no las tienen
+    @PostMapping("/estudiantes/{estudianteId}/sincronizar")
+    public List<DeudaResponse> sincronizar(@PathVariable String estudianteId,
+                                           @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        return servicio.sincronizarEstudiante(estudianteId, authorization);
+    }
+
+    @GetMapping("/resumen-general")
+    public ResumenGeneralResponse resumenGeneral() {
+        return servicio.resumenGeneral();
+    }
+
+    // ----- Pagos (caja: secretaria o administrador cobra en ventanilla) -----
 
     @PostMapping("/pagos")
     @ResponseStatus(HttpStatus.CREATED)
@@ -87,5 +109,26 @@ public class FinancieroController {
     @GetMapping("/comprobantes/estudiante/{estudianteId}")
     public List<Comprobante> comprobantesDeEstudiante(@PathVariable String estudianteId) {
         return servicio.comprobantesDeEstudiante(estudianteId);
+    }
+
+    // ----- Precios de los cursos -----
+
+    // Cualquier usuario autenticado: el estudiante ve cuanto cuesta un curso antes de matricularse
+    @GetMapping("/precios")
+    public List<PrecioCursoResponse> precios(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        return servicio.listarPrecios(authorization);
+    }
+
+    @PutMapping("/tarifas/{cursoId}")
+    public Tarifa fijarTarifa(@PathVariable Long cursoId,
+                              @Valid @RequestBody TarifaRequest req,
+                              Authentication authentication) {
+        return servicio.fijarTarifa(cursoId, req.precio(), authentication.getName());
+    }
+
+    @DeleteMapping("/tarifas/{cursoId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void quitarTarifa(@PathVariable Long cursoId) {
+        servicio.quitarTarifa(cursoId);
     }
 }
