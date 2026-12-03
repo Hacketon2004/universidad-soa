@@ -18,4 +18,7 @@ public interface EstudianteRepository extends JpaRepository<Estudiante, Long> {
     boolean existsByDni(String dni);
 
     boolean existsByCodigoEstudiante(String codigoEstudiante);
+    boolean existsByUsuarioId(String usuarioId);
+
+boolean existsByUsuarioIdAndIdNot(String usuarioId, Long id);
 }

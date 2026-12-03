@@ -1,5 +1,6 @@
 
 package com.universidad.estudiante.service;
+
 import com.universidad.estudiante.dto.EstudianteRequest;
 import com.universidad.estudiante.dto.EstudianteResponse;
 import com.universidad.estudiante.exception.EstudianteNoEncontradoException;
@@ -23,6 +24,11 @@ public class EstudianteService {
     // REGISTRAR ESTUDIANTE
     @Transactional
     public EstudianteResponse registrar(EstudianteRequest request) {
+
+        if (estudianteRepository.existsByUsuarioId(request.getUsuarioId())) {
+            throw new IllegalStateException(
+                    "El usuario ya tiene una ficha de estudiante registrada");
+        }
 
         if (estudianteRepository.existsByDni(request.getDni())) {
             throw new IllegalStateException("El DNI ya está registrado");
@@ -78,16 +84,24 @@ public class EstudianteService {
 
         Estudiante estudiante = obtenerEstudiante(id);
 
+        if (estudianteRepository.existsByUsuarioIdAndIdNot(
+                request.getUsuarioId(), id)) {
+            throw new IllegalStateException(
+                    "El usuario ya está vinculado a otro estudiante");
+        }
+
         estudianteRepository.findByDni(request.getDni())
                 .filter(existente -> !existente.getId().equals(id))
                 .ifPresent(existente -> {
-                    throw new IllegalStateException("El DNI ya pertenece a otro estudiante");
+                    throw new IllegalStateException(
+                            "El DNI ya pertenece a otro estudiante");
                 });
 
         estudianteRepository.findByCodigoEstudiante(request.getCodigoEstudiante())
                 .filter(existente -> !existente.getId().equals(id))
                 .ifPresent(existente -> {
-                    throw new IllegalStateException("El código ya pertenece a otro estudiante");
+                    throw new IllegalStateException(
+                            "El código ya pertenece a otro estudiante");
                 });
 
         estudiante.setUsuarioId(request.getUsuarioId());
@@ -104,19 +118,22 @@ public class EstudianteService {
         return convertirAResponse(estudianteRepository.save(estudiante));
     }
 
-    // ELIMINAR ESTUDIANTE
+    // ELIMINAR ESTUDIANTE (BAJA LÓGICA)
     @Transactional
     public void eliminar(Long id) {
         Estudiante estudiante = obtenerEstudiante(id);
-        estudianteRepository.delete(estudiante);
+        estudiante.setEstado("INACTIVO");
+        estudianteRepository.save(estudiante);
     }
 
     // CAMBIAR ESTADO DEL ESTUDIANTE
     @Transactional
     public EstudianteResponse cambiarEstado(Long id, String estado) {
 
-        if (estado == null || !List.of("ACTIVO", "INACTIVO").contains(estado.toUpperCase())) {
-            throw new IllegalArgumentException("El estado debe ser ACTIVO o INACTIVO");
+        if (estado == null || !List.of("ACTIVO", "INACTIVO")
+                .contains(estado.toUpperCase())) {
+            throw new IllegalArgumentException(
+                    "El estado debe ser ACTIVO o INACTIVO");
         }
 
         Estudiante estudiante = obtenerEstudiante(id);
@@ -126,11 +143,11 @@ public class EstudianteService {
     }
 
     // BUSCAR ESTUDIANTE EN BASE DE DATOS
-   private Estudiante obtenerEstudiante(Long id) {
-    return estudianteRepository.findById(id)
-            .orElseThrow(() -> new EstudianteNoEncontradoException(
-                    "No existe el estudiante con id " + id));
-}
+    private Estudiante obtenerEstudiante(Long id) {
+        return estudianteRepository.findById(id)
+                .orElseThrow(() -> new EstudianteNoEncontradoException(
+                        "No existe el estudiante con id " + id));
+    }
 
     // CONVERTIR MODELO A DTO DE RESPUESTA
     private EstudianteResponse convertirAResponse(Estudiante estudiante) {

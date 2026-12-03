@@ -3,6 +3,8 @@ package com.universidad.estudiante.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 import java.time.LocalDate;
 
@@ -31,6 +33,8 @@ public class EstudianteRequest {
     @NotBlank(message = "La carrera es obligatoria")
     private String carrera;
 
+    @Min(value = 1, message = "El ciclo debe ser como mínimo 1")
+    @Max(value = 10, message = "El ciclo no puede ser mayor que 10")
     private Integer cicloActual;
 
     public String getUsuarioId() { return usuarioId; }
